@@ -41,8 +41,8 @@ http_interface = 0.0.0.0
 http_port = 8069
 gevent_port = 8072
 proxy_mode = True
-list_db = False
-db_name = odoo
+# DB manager enabled so the backup can be restored from the UI; set False once the DB exists
+list_db = True
 dbfilter = ^odoo\$
 db_template = template1
 db_maxconn = 32

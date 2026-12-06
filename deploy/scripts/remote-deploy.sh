@@ -22,6 +22,7 @@ if $DC exec -T db psql -U "$POSTGRES_USER" -d postgres -tAc "select 1 from pg_da
   MODS=$($DC run --rm --no-deps -T odoo ls /opt/custom-addons | tr -d '\r' | grep -v '^$' | paste -sd, -)
   INSTALLED=$($DC exec -T db psql -U "$POSTGRES_USER" -d "$DB" -tAc \
     "select string_agg(name, ',') from ir_module_module where state='installed' and name = any(string_to_array('$MODS', ','))" | tr -d '\r')
+  $DC exec -T db psql -U "$POSTGRES_USER" -d "$DB" -qc "insert into ir_config_parameter (key, value) values ('web.max_file_upload_size', '536870912') on conflict (key) do nothing" || true
   if [ -n "$INSTALLED" ]; then
     echo ">> Updating installed custom modules: $INSTALLED"
     $DC run --rm --no-deps -T odoo python -m odoo -c /etc/odoo/odoo.conf -d "$DB" -u "$INSTALLED" --stop-after-init --no-http

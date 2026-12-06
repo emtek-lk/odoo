@@ -43,7 +43,7 @@ GitHub secrets created: `AZURE_VM_HOST`, `AZURE_VM_USER`, `AZURE_VM_SSH_KEY`, `A
 3. `scripts/remote-deploy.sh`: pulls the image, runs `-u` on the *installed* custom modules, restarts, waits for healthy.
 Rollback: re-run the workflow on an older commit, or set `ODOO_IMAGE=ghcr.io/emtek-lk/odoo:<old-sha>` on the VM and `docker compose -f docker-compose.yml up -d`.
 
-**First database** (on the VM, in `~/odoo-deploy`): `list_db=False` hides the DB manager, so either
+**First database** (on the VM, in `~/odoo-deploy`): the DB manager is enabled (`list_db=True`): import your backup at `https://odoodemo.emtek.lk/web/database/manager` (master password = `admin_passwd` in `~/odoo-deploy/odoo.prod.conf` on the VM; uploads up to 5 GB via Caddy). Afterwards set `list_db = False`. CLI alternative:
 `scripts/restore-backup.sh <backup.zip> odoo` (copy the zip over first) or create it once:
 `docker compose -f docker-compose.yml run --rm odoo python -m odoo -c /etc/odoo/odoo.conf -d odoo -i base,<your modules> --without-demo=all --stop-after-init`.
 Then enable Enterprise with your subscription code.

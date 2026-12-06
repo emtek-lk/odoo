@@ -1,7 +1,16 @@
 # Used by the "prod" compose profile. DOMAIN and WS_UPSTREAM come from docker-compose.yml.
 {$DOMAIN} {
 	encode zstd gzip
+	# big uploads (database restore from the UI)
+	request_body {
+		max_size 5GB
+	}
 	@websocket path /websocket*
 	reverse_proxy @websocket {$WS_UPSTREAM:odoo:8069}
-	reverse_proxy odoo:8069
+	reverse_proxy odoo:8069 {
+		transport http {
+			read_timeout 1h
+			write_timeout 1h
+		}
+	}
 }
