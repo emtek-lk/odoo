@@ -26,13 +26,13 @@ update a module: `docker compose run --rm odoo python -m odoo -c /etc/odoo/odoo.
 
 ## Azure VM (production)
 1. VM: Ubuntu 24.04, 2 vCPU / 8 GB (D2s_v5 or similar), 64 GB+ premium SSD. NSG: allow 22 (your IP only), 80, 443. Do **not** open 8069/5432.
-2. DNS: A record `odoo.yourdomain` -> VM public IP.
+2. DNS: A record `odoodemo.emtek.lk` -> VM public IP.
 3. Install Docker (`curl -fsSL https://get.docker.com | sh`), add your user to the `docker` group.
 4. Copy the repo (git clone this branch) and upload + extract the Odoo tarball to e.g. `/opt/odoo-src`
    (`scp` / `rsync`, then `tar xzf`).
 5. In `deploy/`:
    ```bash
-   cp .env.example .env            # strong POSTGRES_PASSWORD, ODOO_SRC=/opt/odoo-src, ODOO_CONF=odoo.prod.conf, DOMAIN=odoo.yourdomain
+   cp .env.example .env            # strong POSTGRES_PASSWORD, ODOO_SRC=/opt/odoo-src, ODOO_CONF=odoo.prod.conf, DOMAIN=odoodemo.emtek.lk
    cp odoo.prod.conf.example odoo.prod.conf   # strong admin_passwd
    docker compose --profile prod up -d --build
    ```
