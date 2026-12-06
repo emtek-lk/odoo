@@ -3,6 +3,9 @@
 # The proprietary Odoo source is NOT in the image: it is bind-mounted at /opt/odoo-src (see docker-compose.yml).
 FROM python:3.12-slim-bookworm
 
+# links the GHCR package to this repo so the workflow's GITHUB_TOKEN can pull it
+LABEL org.opencontainers.image.source="https://github.com/emtek-lk/odoo"
+
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

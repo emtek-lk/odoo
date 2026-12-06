@@ -4,4 +4,4 @@
 set -euo pipefail
 SRC="${1:?path to extracted odoo source}"; HOST="${2:?vm host}"; KEY="${3:-$HOME/.ssh/odoodemo_deploy}"
 [ -f "$SRC/odoo/release.py" ] || { echo "$SRC does not look like an Odoo source tree"; exit 1; }
-rsync -az --info=progress2 --delete -e "ssh -i $KEY -o IdentitiesOnly=yes" "$SRC"/ "ashan@$HOST:/opt/odoo-src/"
+rsync -az --delete -e "ssh -i $KEY -o IdentitiesOnly=yes" "$SRC"/ "ashan@$HOST:/opt/odoo-src/"
