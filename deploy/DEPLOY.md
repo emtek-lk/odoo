@@ -24,35 +24,46 @@ Log in with the original admin account of the backup. Demo users use their login
 Useful: `docker compose logs -f odoo`, `docker compose exec odoo python -m odoo shell -c /etc/odoo/odoo.conf -d odoo`,
 update a module: `docker compose run --rm odoo python -m odoo -c /etc/odoo/odoo.conf -d odoo -u trace_base --stop-after-init`.
 
-## Azure VM (production)
-1. VM: Ubuntu 24.04, 2 vCPU / 8 GB (D2s_v5 or similar), 64 GB+ premium SSD. NSG: allow 22 (your IP only), 80, 443. Do **not** open 8069/5432.
-2. DNS: A record `odoodemo.emtek.lk` -> VM public IP.
-3. Install Docker (`curl -fsSL https://get.docker.com | sh`), add your user to the `docker` group.
-4. Copy the repo (git clone this branch) and upload + extract the Odoo tarball to e.g. `/opt/odoo-src`
-   (`scp` / `rsync`, then `tar xzf`).
-5. In `deploy/`:
-   ```bash
-   cp .env.example .env            # strong POSTGRES_PASSWORD, ODOO_SRC=/opt/odoo-src, ODOO_CONF=odoo.prod.conf, DOMAIN=odoodemo.emtek.lk
-   cp odoo.prod.conf.example odoo.prod.conf   # strong admin_passwd
-   docker compose --profile prod up -d --build
-   ```
-6. Create the production DB named `odoo` at `https://<domain>/web/database/manager` (once; `list_db=False` afterwards
-   hides the manager) **without demo data**, or restore a clean backup. Install only the real modules
-   (`medical_*`, `trace_*`, `lms_institute` - never the `*_demo*` ones).
-7. Enterprise: register the database with your subscription code (Settings > Activate).
+## Azure VM + CI/CD (odoodemo.emtek.lk)
+Naming follows the subscription pattern: `rg-odoodemo`, `odoodemo-vm01`, `odoodemo-vm01-vnet|nsg|ip|nic`, region `eastasia`,
+size `Standard_B2ats_v2` (2 vCPU, **1 GiB** RAM, free-eligible), Ubuntu 24.04, 64 GB Premium SSD, user `ashan` (password + SSH key login).
+
+**One-time setup (run by you, nothing is created until you do):**
+```bash
+export VM_ADMIN_PASSWORD='...'            # never commit it
+deploy/scripts/provision-azure.sh         # RG, network, VM, docker+swap+fail2ban, GitHub secrets
+# DNS: A record odoodemo.emtek.lk -> printed IP
+deploy/scripts/upload-odoo-src.sh ~/Downloads/odoo-20.0+e.20261118 <vm-ip>   # proprietary source, 2.2 GB, never via CI
+```
+GitHub secrets created: `AZURE_VM_HOST`, `AZURE_VM_USER`, `AZURE_VM_SSH_KEY`, `AZURE_VM_KNOWN_HOSTS`.
+
+**Every push to `20.0-Deploy`** (`.github/workflows/deploy.yml`):
+1. builds `deploy/Dockerfile` (python deps + custom-addons baked in), pushes `ghcr.io/emtek-lk/odoo:20.0-deploy` and `:<sha>`;
+2. SSHes to the VM, copies compose/Caddy/scripts, logs in to GHCR;
+3. `scripts/remote-deploy.sh`: pulls the image, runs `-u` on the *installed* custom modules, restarts, waits for healthy.
+Rollback: re-run the workflow on an older commit, or set `ODOO_IMAGE=ghcr.io/emtek-lk/odoo:<old-sha>` on the VM and `docker compose -f docker-compose.yml up -d`.
+
+**First database** (on the VM, in `~/odoo-deploy`): `list_db=False` hides the DB manager, so either
+`scripts/restore-backup.sh <backup.zip> odoo` (copy the zip over first) or create it once:
+`docker compose -f docker-compose.yml run --rm odoo python -m odoo -c /etc/odoo/odoo.conf -d odoo -i base,<your modules> --without-demo=all --stop-after-init`.
+Then enable Enterprise with your subscription code.
+
+### 1 GiB RAM notes
+Odoo+Postgres idle at ~460 MB, so the VM runs with a 4 GB swap file, `workers = 0`, 32 DB connections. Expect slow first page loads
+and keep to a few users. If it struggles, resize to `Standard_B2as_v2` (8 GB) and set `workers`, `WS_UPSTREAM=odoo:8072`.
 
 ### Production checklist
-- **Do not restore the dev backup in production**: demo data, logins equal to passwords, and real secrets/hashes inside.
-- Backups: nightly `pg_dump` + filestore (or Odoo backup zip) to Azure Blob; test a restore.
-- Updates: new source tarball -> change `ODOO_SRC` -> `docker compose up -d --build` -> `-u all --stop-after-init`.
-- Keep ports 8069/8072 bound to localhost (`ODOO_BIND=127.0.0.1`); Caddy is the only public entry (80/443).
-- Medical module holds patient data: check regulatory/encryption requirements (disk encryption, TLS, access logs).
+- Do not restore the dev backup as-is on a public site (demo logins = passwords, secrets/hashes inside); at least change all passwords.
+- SSH is open to the internet (GitHub runners need it) and password login is on: use a strong password; fail2ban is installed.
+- Backups: nightly `pg_dump` + filestore to Azure Blob; test a restore.
+- Patient data (medical modules): check regulatory/encryption requirements.
 
 ## Files
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Python 3.12, PG18 client, wkhtmltopdf, rtlcss, Odoo requirements (source mounted, not baked) |
-| `docker-compose.yml` | `db` (pgvector/pg18), `odoo`, `caddy` (profile `prod`) |
+| `Dockerfile` | Python 3.12, PG18 client, wkhtmltopdf, rtlcss, requirements, custom-addons baked in (Odoo source mounted, not baked) |
+| `docker-compose.yml` / `.override.yml` | base stack used on the VM / local-only build + live addons mount |
 | `odoo.conf.example` / `odoo.prod.conf.example` | Local vs production Odoo config |
 | `Caddyfile` | HTTPS reverse proxy incl. `/websocket` -> 8072 |
 | `scripts/restore-backup.sh` | Restore a backup zip from the CLI |
+| `scripts/provision-azure.sh`, `vm-bootstrap.sh`, `upload-odoo-src.sh`, `remote-deploy.sh` | Azure/GitHub setup and deploy |

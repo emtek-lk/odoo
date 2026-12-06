@@ -1,0 +1,9 @@
+.git
+.github
+database-backups
+odoo-src
+deploy/.env
+deploy/odoo.conf
+deploy/odoo.prod.conf
+*.zip
+*.sql

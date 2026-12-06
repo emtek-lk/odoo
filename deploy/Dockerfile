@@ -1,6 +1,6 @@
 # Odoo 20 (Community + Enterprise single-tree source) runtime image.
-# The Odoo source is NOT copied in: it is bind-mounted at /opt/odoo-src (see docker-compose.yml)
-# and only its requirements.txt is read at build time through the "odoo_src" build context.
+# Build context = repo root (docker build -f deploy/Dockerfile .). Contains python deps + our custom-addons.
+# The proprietary Odoo source is NOT in the image: it is bind-mounted at /opt/odoo-src (see docker-compose.yml).
 FROM python:3.12-slim-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -30,8 +30,8 @@ RUN ARCH="$(dpkg --print-architecture)" \
 
 RUN npm install -g rtlcss && npm cache clean --force
 
-# Python dependencies, taken from the Odoo source tree supplied at build time
-COPY --from=odoo_src requirements.txt /tmp/requirements.txt
+# Python dependencies (deploy/requirements.txt = requirements.txt of the Odoo 20.0 source, LGPL)
+COPY deploy/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     && pip install --no-cache-dir pdfminer.six markdown2   # optional: PDF attachment indexing, markdown rendering (AI/Documents apps)
 
@@ -39,6 +39,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt \
 RUN useradd -m -u 1000 -d /var/lib/odoo -s /bin/bash odoo \
     && mkdir -p /etc/odoo /opt/odoo-src /opt/custom-addons \
     && chown -R odoo:odoo /var/lib/odoo
+# Our custom modules are baked in, so one image push = one deploy
+COPY --chown=odoo:odoo custom-addons /opt/custom-addons
 USER odoo
 VOLUME /var/lib/odoo
 EXPOSE 8069 8072

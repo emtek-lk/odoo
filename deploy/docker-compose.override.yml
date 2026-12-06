@@ -1,0 +1,8 @@
+# LOCAL ONLY (auto-merged by `docker compose`). Not copied to the VM.
+services:
+  odoo:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    volumes:
+      - ../custom-addons:/opt/custom-addons:ro   # live edit without rebuilding

@@ -1,5 +1,6 @@
-# Run from this folder:  docker compose up -d --build
-# Production with HTTPS:  docker compose --profile prod up -d --build
+# Base stack (used as-is on the Azure VM):  docker compose -f docker-compose.yml up -d
+# Locally, docker-compose.override.yml is merged automatically (build from source + live custom-addons).
+# HTTPS: set COMPOSE_PROFILES=prod (Caddy).
 name: odoo20
 
 services:
@@ -19,12 +20,7 @@ services:
       retries: 20
 
   odoo:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      additional_contexts:
-        odoo_src: ${ODOO_SRC:-../odoo-src}
-    image: emtek/odoo:20.0
+    image: ${ODOO_IMAGE:-emtek/odoo:20.0}
     restart: unless-stopped
     depends_on:
       db:
@@ -39,7 +35,6 @@ services:
       - "${ODOO_BIND:-127.0.0.1}:8069:8069"
     volumes:
       - ${ODOO_SRC:-../odoo-src}:/opt/odoo-src:ro
-      - ../custom-addons:/opt/custom-addons:ro
       - ./${ODOO_CONF:-odoo.conf}:/etc/odoo/odoo.conf:ro
       - odoo-data:/var/lib/odoo
     healthcheck:
@@ -47,7 +42,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 90s
 
   caddy:
     image: caddy:2
@@ -56,6 +51,7 @@ services:
     depends_on: [odoo]
     environment:
       DOMAIN: ${DOMAIN:-localhost}
+      WS_UPSTREAM: ${WS_UPSTREAM:-odoo:8069}   # odoo:8072 when workers > 0
     ports:
       - "80:80"
       - "443:443"

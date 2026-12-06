@@ -1,5 +1,6 @@
-# PRODUCTION (Azure VM) config. Copy to deploy/odoo.prod.conf and set ODOO_CONF=odoo.prod.conf in .env.
-# Sized for ~2 vCPU / 8 GB RAM. Raise workers (rule of thumb: 2*vCPU+1) and memory on bigger VMs.
+# PRODUCTION (Azure VM) config. Copied to ~/odoo-deploy/odoo.prod.conf by vm-bootstrap.sh (random master password).
+# Sized for a 1 GB B2ats_v2: threaded mode (workers = 0), no per-worker processes.
+# On a bigger VM: workers = 2*vCPU+1, WS_UPSTREAM=odoo:8072 in .env, and the limit_memory_* values apply.
 [options]
 admin_passwd = CHANGE-ME-long-random-master-password
 addons_path = /opt/odoo-src/odoo/addons,/opt/custom-addons
@@ -12,8 +13,8 @@ list_db = False
 db_name = odoo
 dbfilter = ^odoo$
 db_template = template1
-db_maxconn = 64
-workers = 4
+db_maxconn = 32
+workers = 0
 max_cron_threads = 1
 dev_mode =
 log_level = warn
