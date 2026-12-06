@@ -26,3 +26,9 @@ venv/
 .idea/
 node_modules/
 .DS_Store
+
+# Odoo single-tree source (20.0+e, proprietary Enterprise code) - never commit
+/odoo-src/
+/deploy/odoo.conf
+/deploy/odoo.prod.conf
+/deploy/.env

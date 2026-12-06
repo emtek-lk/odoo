@@ -1,5 +1,7 @@
 # Odoo 20 Development Environment Setup
 
+> **Docker / Azure deployment:** see [`deploy/DEPLOY.md`](deploy/DEPLOY.md) (branch `20.0-Deploy`).
+
 Quick setup guide for running **Odoo 20 (Community + Enterprise)** on your local machine.
 
 ---

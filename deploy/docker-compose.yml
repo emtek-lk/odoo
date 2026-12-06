@@ -1,19 +1,71 @@
+# Run from this folder:  docker compose up -d --build
+# Production with HTTPS:  docker compose --profile prod up -d --build
+name: odoo20
+
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg18        # PostgreSQL 18 + pgvector (the backup needs the "vector" extension)
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: postgres
-    volumes: [pgdata:/var/lib/postgresql/data]
-  odoo:
-    build: {context: .., dockerfile: deploy/Dockerfile}
-    depends_on: [db]
-    ports: ["8069:8069"]
     volumes:
-      - ../odoo-c:/opt/odoo-c:ro
-      - ../odoo-e:/opt/odoo-e:ro
-      - ../custom-addons:/opt/custom-addons
-      - ./odoo.conf:/etc/odoo.conf:ro
+      - pgdata:/var/lib/postgresql       # PG18 images keep the versioned data dir under this path
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  odoo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
+        odoo_src: ${ODOO_SRC:-../odoo-src}
+    image: emtek/odoo:20.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      # Bound to localhost only; Caddy (prod profile) is the public entry point.
+      - "${ODOO_BIND:-127.0.0.1}:8069:8069"
+    volumes:
+      - ${ODOO_SRC:-../odoo-src}:/opt/odoo-src:ro
+      - ../custom-addons:/opt/custom-addons:ro
+      - ./${ODOO_CONF:-odoo.conf}:/etc/odoo/odoo.conf:ro
       - odoo-data:/var/lib/odoo
-volumes: {pgdata: {}, odoo-data: {}}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8069/web/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  caddy:
+    image: caddy:2
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on: [odoo]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pgdata:
+  odoo-data:
+  caddy-data:
+  caddy-config:
