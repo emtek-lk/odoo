@@ -43,7 +43,7 @@ gevent_port = 8072
 proxy_mode = True
 # DB manager enabled so the backup can be restored from the UI; set False once the DB exists
 list_db = True
-dbfilter = ^odoo\$
+dbfilter = .*
 db_template = template1
 db_maxconn = 32
 workers = 0
